@@ -1,0 +1,60 @@
+[env]
+name = "DroneSimpleFlight-v0"
+n_envs = 4096
+n_eval_envs = 128
+
+[env.kwargs]
+drone = "cf2x_L250" # Physical model and action bounds
+# max_thrust = 0.46 # Optional collective thrust cap in N; omit to use drone maximum
+dynamics_drone = "cf2x_L250" # Fitted coefficients from so_rpy_rotor_drag/params.toml
+device = "gpu" # Set to "gpu" or override with --device gpu
+# takeoff, landing approach, trajectory tracking, full sequence
+task_probabilities = [0.0, 0.0, 1.0, 0.0]
+takeoff_start_height = 0.03
+initial_attitude_perturbation = [0.05, 0.05, 0.05] # Physical attitude: uniform ±[roll,pitch,yaw] in rad at reset
+initial_position_perturbation = [0.0, 0.0, 0.0] # Uniform ±[x,y,z] reset offsets in m, all tasks; z stays above floor
+initial_velocity_perturbation = [0.05, 0.05, 0.05]
+landing_height = 0.03
+hover_height_min = 0.5
+hover_height_max = 1.5
+position_tolerance = 0.05
+speed_tolerance = 0.05
+dwell_time = 0.5
+transition_time = 2.0
+tracking_success_fraction = 0.95
+domain_randomization = true
+dynamics = "so_rpy_rotor_drag"
+freq = 100
+max_episode_time = 18.0
+trajectory_time = 18.0
+trajectory_type = "lissajous" # "lissajous", "figure8" (constant altitude), or "both" (50/50 per episode)
+n_samples = 10
+samples_dt = 0.1
+[ppo]
+saturation_coef = 0.05 # Weight of E[sum(max(0, abs(action) - soft_limit))]; 0 disables
+saturation_soft_limit = [0.9, 0.9, 0.9, 0.9] # [roll, pitch, yaw, thrust]; normalized magnitudes, hard limit 1
+seed = 42
+total_timesteps = 500_000_000
+rollout_steps = 16
+batch_size = 4096
+n_epochs = 10
+gamma = 0.995
+gae_lambda = 0.95
+clip_eps = 0.2
+ent_coef = 0.0
+vf_coef = 0.5
+max_grad_norm = 0.5
+lr = 3e-4
+# Optional step changes, in strictly increasing order of valid environment timesteps.
+# Applied to the PPO update after a rollout reaches the threshold; held until the next change.
+# lr_schedule = []
+#lr_schedule = [
+#    { timestep = 347_000_000, lr = 1e-6 }
+#    { timestep = 170_000_000, lr = 1e-6 }
+#]
+
+[evaluation]
+interval_timesteps = 50_000_000
+seed = 123
+tolerance = 0.05
+success_fraction = 0.95

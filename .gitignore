@@ -1,0 +1,44 @@
+# Python caches and build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+
+# Local environments and tool caches
+.venv/
+venv/
+.pixi/
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
+
+# Training outputs and checkpoints
+/ppo/runs/
+/runs/
+/logs/
+*.log
+*.msgpack
+
+# Local editor, agent and credential settings
+.vscode/
+.idea/
+.agents/
+.codex/
+.aws/
+.env
+.env.*
+!.env.example
+
+# OS and temporary files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~

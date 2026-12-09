@@ -1,0 +1,3 @@
+[submodule "crazyflow"]
+	path = crazyflow
+	url = https://github.com/learnsyslab/crazyflow.git
