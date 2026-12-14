@@ -1,6 +1,6 @@
 # SimpleFlight trajectory tracking
 
-JAX/Flax PPO trainer with the Crazyflow simulator tracked as a Git submodule in `crazyflow/`.
+JAX/Flax PPO trainer with the Crazyflow simulator [[1]](#reference-1), tracked as a Git submodule in `crazyflow/`, based on the SimpleFlight approach [[2]](#reference-2). Policy sends RPYT setpoints to an inner-loop Mellinger controller, using the Crazyswarm2 ROS2 middleware.
 
 ## Setup
 
@@ -44,3 +44,11 @@ The plots compare the desired trajectory with the position measured by motion ca
 ![Desired and motion-capture-measured trajectories in 3D for the real-world trial](docs/images/plcytraj_1797259382099936239/tracking_3d.png)
 
 ![Desired and measured X, Y and Z positions over time, with tracking error for the real-world trial](docs/images/plcytraj_1797259382099936239/tracking.png)
+
+## References
+
+<a id="reference-1"></a>
+[1] Martin Schuck, Marcel P. Rath, Yufei Hua, Abhishek Goudar, SiQi Zhou, and Angela P. Schoellig. **Crazyflow: An Accurate, GPU-Accelerated, Differentiable Drone Simulator in JAX.** arXiv:2606.01478, 2026. https://arxiv.org/abs/2606.01478
+
+<a id="reference-2"></a>
+[2] Jiayu Chen, Chao Yu, Yuqing Xie, Feng Gao, Yinuo Chen, Shu'ang Yu, Wenhao Tang, Shilong Ji, Mo Mu, Yi Wu, Huazhong Yang, and Yu Wang. **What Matters in Learning A Zero-Shot Sim-to-Real RL Policy for Quadrotor Control? A Comprehensive Study.** arXiv:2412.11764, 2025. https://arxiv.org/abs/2412.11764
