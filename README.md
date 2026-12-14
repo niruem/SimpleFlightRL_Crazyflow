@@ -37,7 +37,7 @@ python -m ppo.scripts.SimpleFlight.eval ppo/runs/RUN_NAME/best.msgpack
 
 ## Real-world trial
 
-Trial `plcytraj_1797259382099936239` was carried out in real life to test trajectory tracking on physical hardware.
+Trial `plcytraj_1797259382099936239` was carried out in real life to test trajectory tracking on physical hardware, achieved with very minor config changes. Feel free to experiment and suggest better hyperparameters for better runs.
 
 The plots compare the desired trajectory with the position measured by motion capture. Over the approximately 22.5-second recording, the 3D position RMSE was **0.1121 m** (X: 0.0478 m, Y: 0.0498 m, Z: 0.0883 m), calculated over all recorded control steps, including takeoff and landing.
 
