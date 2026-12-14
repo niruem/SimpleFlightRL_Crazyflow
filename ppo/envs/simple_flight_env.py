@@ -48,7 +48,6 @@ class SimpleFlightEnv(DroneEnv):
         n_samples: int = 10,
         samples_dt: float = 0.1,
         trajectory_time: float = 18.0,
-        trajectory_type: str = "lissajous",
         num_envs: int = 1,
         max_episode_time: float = 18.0,
         dynamics: Dynamics = Dynamics.so_rpy_rotor_drag,
@@ -80,8 +79,6 @@ class SimpleFlightEnv(DroneEnv):
             n_samples: Number of future reference points in the observation.
             samples_dt: Time between preview points (s).
             trajectory_time: Reference table horizon, at least max_episode_time (s).
-            trajectory_type: 'lissajous', constant-altitude 'figure8', or 'both'
-                (equal-probability selection per episode).
             num_envs: Number of parallel worlds.
             max_episode_time: Episode time limit (s).
             drone: Physical drone model and action bounds.
@@ -100,11 +97,6 @@ class SimpleFlightEnv(DroneEnv):
         """
         if freq != 100:
             raise ValueError("SimpleFlight requires freq=100 Hz")
-        if trajectory_type not in ("lissajous", "figure8", "both"):
-            raise ValueError("trajectory_type must be 'lissajous', 'figure8', or 'both'")
-        self.trajectory_type = trajectory_type
-        self.trajectory_types = np.full(num_envs, "lissajous", dtype="<U9")
-        self._reference_trajectory_type = "lissajous"
         probabilities = np.asarray(task_probabilities, dtype=float)
         if (
             probabilities.shape != (len(self.TASKS),)
@@ -202,10 +194,9 @@ class SimpleFlightEnv(DroneEnv):
             self.sim.build_reset_fn()
         horizon = max(trajectory_time, max_episode_time)
         trajectory_length = int(np.ceil(horizon * freq)) + int(self.sample_offsets.max()) + 2
-        self.trajectories = {kind: self._lissajous_points(
-            np.arange(trajectory_length), int(round(max_episode_time * freq)), kind
-        ) for kind in ("lissajous", "figure8")}
-        self.trajectory = self.trajectories["figure8" if trajectory_type == "figure8" else "lissajous"]
+        self.trajectory = self._lissajous_points(
+            np.arange(trajectory_length), int(round(max_episode_time * freq))
+        )
         spec = {
             "local_samples": spaces.Box(-np.inf, np.inf, shape=(3 * n_samples,)),
             "vel": spaces.Box(-np.inf, np.inf, shape=(3,)),
@@ -263,7 +254,7 @@ class SimpleFlightEnv(DroneEnv):
         return (sigmoid(x) - sigmoid(0.0)) / (sigmoid(1.0) - sigmoid(0.0))
 
     @staticmethod
-    def _lissajous_points(steps: np.ndarray, duration: int, kind: str = "lissajous") -> np.ndarray:
+    def _lissajous_points(steps: np.ndarray, duration: int) -> np.ndarray:
         """One cycle with zero speed at both ends and gentle 20% speed ramps."""
         u = np.clip(steps / duration, 0.0, 1.0)
         ramp = 0.2
@@ -282,11 +273,8 @@ class SimpleFlightEnv(DroneEnv):
             ),
         ) / (1 - ramp)
         phase = 2 * np.pi * progress
-        x, y = ((np.sin(phase), np.sin(2 * phase)) if kind == "figure8" else
-                (np.sin(phase + np.pi / 2), np.sin(2 * phase + np.pi)))
         return np.stack(
-            [x, y,
-             np.ones_like(phase) if kind == "figure8" else
+            [np.sin(phase + np.pi / 2), np.sin(2 * phase + np.pi),
              0.5 * np.sin(3 * phase + 3 * np.pi / 2) + 1.0],
             axis=-1,
         )
@@ -304,12 +292,11 @@ class SimpleFlightEnv(DroneEnv):
             progress = self._sigmoid_progress(steps, self.transition_steps)
             return landing_start + progress[:, None] * (landing_goal - landing_start)
         if task_id == 2:
-            return self.trajectories[self._reference_trajectory_type][:self.reference_length]
+            return self.trajectory[:self.reference_length]
         # Translate the tracking path to begin over the takeoff site and at
         # the sampled hover height. The landing starts at its last point.
         tracking_length = self.sequence_tracking_end - self.transition_steps
-        path = self._lissajous_points(np.arange(tracking_length + 1), tracking_length,
-                                     self._reference_trajectory_type)
+        path = self._lissajous_points(np.arange(tracking_length + 1), tracking_length)
         path[:, :2] -= path[0, :2]
         # Keep the sequence below the 2 m flight ceiling at all sampled heights.
         vertical_excursion = max(0.0, min(0.5, 1.9 - self.hover_height_max))
@@ -343,15 +330,10 @@ class SimpleFlightEnv(DroneEnv):
         )
         self.sim.reset(mask=jnp.asarray(selected))
         self.task_ids[selected] = ids
-        kinds = (self.np_random.choice(["lissajous", "figure8"], size=count)
-                 if self.trajectory_type == "both" else np.full(count, self.trajectory_type))
-        self.trajectory_types[selected] = kinds
         height = self.np_random.uniform(self.hover_height_min, self.hover_height_max, count)
         pos = np.column_stack((np.zeros((count, 2)), np.where((ids == 0) | (ids == 3), self.takeoff_start_height, height)))
         tracking_count = int((ids == 2).sum())
-        pos[ids == 2] = np.array([
-            self.trajectories[kind][0] for kind in kinds[ids == 2]
-        ]).reshape(-1, 3)
+        pos[ids == 2] = self.trajectory[0]
         if self.initial_position_perturbation is None:
             # Preserve the original tracking-only reset noise by default.
             pos[ids == 2] += self.np_random.uniform(-0.1, 0.1, (tracking_count, 3))
@@ -366,8 +348,7 @@ class SimpleFlightEnv(DroneEnv):
         else:
             amount = self.initial_velocity_perturbation
             vel[:] = self.np_random.uniform(-amount, amount, (count, 3))
-        for world, task_id, hover_height, kind in zip(np.flatnonzero(selected), ids, height, kinds):
-            self._reference_trajectory_type = kind
+        for world, task_id, hover_height in zip(np.flatnonzero(selected), ids, height):
             self.reference_tables[world] = self._make_references(int(task_id), float(hover_height))
         self.goals[selected] = self.reference_tables[selected, -1]
         data = self.sim.data
@@ -437,34 +418,17 @@ class SimpleFlightEnv(DroneEnv):
         return self._failures() | jnp.asarray(self._success & ends_on_success)
 
     def reward_components(self) -> dict[str, Array]:
-        """Triangular position, attitude, velocity, acceleration, and angular-rate rewards."""
+        """Triangular position, velocity, acceleration, and angular-rate rewards."""
         distance = jnp.linalg.norm(
             self.references()[:, 0] - self.sim.data.states.pos[:, 0], axis=-1
         )
         speed = jnp.linalg.norm(self.sim.data.states.vel[:, 0, :], axis=-1)
         acceleration = jnp.linalg.norm(self._state_derivative(self.sim.data).acc[:, 0, :], axis=-1)
         omega = jnp.linalg.norm(self.sim.data.states.ang_vel[:, 0, :], axis=-1)
-        
-        # Compute the distance from the identity quaternion accounting for sign invariance
-        # rotation = Rotation.from_quat(self.sim.data.states.quat[:, 0, :]).as_matrix()
-        # trace(R) = 1 + 2*cos(theta). Recover the sign-invariant quaternion
-        # distance to identity from the rotation matrix: sqrt(2 - 2*cos(theta/2)).
-        #cos_half_angle = jnp.sqrt(jnp.clip(
-        #    (jnp.trace(rotation, axis1=-2, axis2=-1) + 1.0) / 4.0, 0.0, 1.0
-        #))
-        #attitude_distance = jnp.sqrt(jnp.maximum(0.0, 2.0 - 2.0 * cos_half_angle))
-
-        quat = self.sim.data.states.quat[:, 0, :]
-
-        # Compute the distance from the identity quaternion accounting for sign invariance
-        attitude_distance = jnp.sqrt(
-                        jnp.maximum(0.0, 2.0 - 2.0 * jnp.abs(quat[:, 3])))
 
         return {
             "position_reward": jnp.maximum(0.0, 1.0 - distance / 1.0),
-            "attitude_reward": jnp.maximum(0.0, 1.0 - attitude_distance / 2.0),
             "velocity_reward": jnp.maximum(0.0, 1.0 - speed / 5.0),
-            # Favor low linear acceleration; zero reward at or above 5 m/s².
             "acceleration_reward": jnp.maximum(0.0, 1.0 - acceleration / 5.0),
             "omega_reward": jnp.maximum(0.0, 1.0 - omega / 5.0),
             "position_distance_m": distance,
@@ -473,7 +437,6 @@ class SimpleFlightEnv(DroneEnv):
     def reward(self) -> Array:
         components = self.reward_components()
         reward = (2*components["position_reward"]
-                  #+ 0.15 * components["attitude_reward"]
                   + 0.1 * components["velocity_reward"]
                   + 0.15 * components["omega_reward"]
                   + 0.15 * components["acceleration_reward"]

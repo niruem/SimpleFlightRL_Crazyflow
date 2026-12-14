@@ -20,8 +20,6 @@ htmlcov/
 .ipynb_checkpoints/
 
 # Training outputs and checkpoints
-/ppo/runs/
-/runs/
 /logs/
 *.log
 *.msgpack

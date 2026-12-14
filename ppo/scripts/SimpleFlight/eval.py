@@ -161,7 +161,7 @@ def _evaluate_episodes(model, params, config, render=False):
             distance_sum += float(distance[active].sum())
             distance_squared_sum += float(np.square(distance[active]).sum())
             max_distance = max(max_distance, float(distance[active].max(initial=0)))
-            for name in ("position_reward", "attitude_reward", "velocity_reward"):
+            for name in ("position_reward", "velocity_reward"):
                 component_sums[name] = component_sums.get(name, 0.0) + float(np.asarray(info[name])[active].sum())
             near_count += int((active & near).sum())
             valid_steps += int(active.sum())

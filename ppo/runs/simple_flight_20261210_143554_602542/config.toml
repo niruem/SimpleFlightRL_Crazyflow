@@ -1,0 +1,54 @@
+[env]
+name = "DroneSimpleFlight-v0"
+n_envs = 4096
+n_eval_envs = 128
+
+[ppo]
+saturation_coef = 0.05
+saturation_soft_limit = [ 0.9, 0.9, 0.9, 0.9,]
+seed = 42
+total_timesteps = 250000000
+rollout_steps = 16
+batch_size = 4096
+n_epochs = 10
+gamma = 0.995
+gae_lambda = 0.95
+clip_eps = 0.2
+ent_coef = 0.0
+vf_coef = 0.5
+max_grad_norm = 0.5
+lr = 0.0003
+[[ppo.lr_schedule]]
+timestep = 150000000
+lr = 1e-6
+
+[evaluation]
+interval_timesteps = 50000000
+seed = 123
+tolerance = 0.05
+success_fraction = 0.95
+
+[env.kwargs]
+drone = "cf2x_L250"
+dynamics_drone = "cf2x_L250"
+device = "gpu"
+task_probabilities = [ 0.15, 0.15, 0.35, 0.35,]
+takeoff_start_height = 0.03
+initial_attitude_perturbation = [ 0.05, 0.05, 0.05,]
+initial_position_perturbation = [ 0.0, 0.0, 0.0,]
+initial_velocity_perturbation = [ 0.05, 0.05, 0.05,]
+landing_height = 0.03
+hover_height_min = 0.5
+hover_height_max = 1.5
+position_tolerance = 0.05
+speed_tolerance = 0.05
+dwell_time = 0.5
+transition_time = 2.0
+tracking_success_fraction = 0.95
+domain_randomization = true
+dynamics = "so_rpy_rotor_drag"
+freq = 100
+max_episode_time = 18.0
+trajectory_time = 18.0
+n_samples = 10
+samples_dt = 0.1
